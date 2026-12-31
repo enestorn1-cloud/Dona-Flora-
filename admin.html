@@ -1,0 +1,118 @@
+<!doctype html>
+<html lang="pt-BR">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>Admin | Dona Flora Kombucha</title>
+  <style>
+    :root { --azul:#04204f; --laranja:#ff6d00; --fundo:#f4f6fa; --borda:#d8e0ec; }
+    * { box-sizing: border-box; margin: 0; padding: 0; }
+    body { font-family: system-ui, -apple-system, sans-serif; background: var(--fundo); color: var(--azul); padding: 20px; }
+    .box { max-width: 780px; margin: 0 auto; background: #fff; border: 1px solid var(--borda); border-radius: 18px; padding: 24px; }
+    h1 { font-size: 1.5rem; margin-bottom: 6px; }
+    p.sub { color: #4b5d7a; font-size: 0.92rem; margin-bottom: 20px; }
+    label { display: block; font-weight: 700; font-size: 0.88rem; margin: 12px 0 6px; }
+    input, textarea { width: 100%; padding: 11px 13px; border: 1px solid var(--borda); border-radius: 10px; font-size: 1rem; }
+    .grid3 { display: grid; grid-template-columns: repeat(3, 1fr); gap: 10px; }
+    .row { display: flex; gap: 10px; flex-wrap: wrap; margin-top: 18px; }
+    button { border: 0; border-radius: 999px; padding: 12px 20px; font-weight: 800; cursor: pointer; }
+    .btn-prim { background: var(--laranja); color: #fff; }
+    .btn-sec { background: var(--azul); color: #fff; }
+    .status { margin-top: 14px; font-size: 0.9rem; font-weight: 700; color: #0b6b3a; min-height: 20px; }
+    .hidden { display: none; }
+    @media (max-width: 640px) { .grid3 { grid-template-columns: 1fr; } }
+  </style>
+</head>
+<body>
+  <script src="./config.js"></script>
+  <main class="box">
+    <div id="login-view">
+      <h1>Painel Admin · Dona Flora</h1>
+      <p class="sub">Acesso local para editar preços e sabores da Mille Pereira.</p>
+      <label for="email">E-mail</label>
+      <input id="email" type="email" placeholder="admin@donaflora.local" />
+      <label for="senha">Senha</label>
+      <input id="senha" type="password" placeholder="••••••••" />
+      <div class="row">
+        <button class="btn-prim" id="btn-entrar" type="button">Entrar</button>
+      </div>
+      <div class="status" id="login-msg"></div>
+    </div>
+
+    <div id="painel-view" class="hidden">
+      <h1>Cardápio & Tamanhos</h1>
+      <p class="sub">Guarda alterações no navegador para conferência rápida (e permite copiar o JSON).</p>
+      <div class="grid3">
+        <div>
+          <label for="p300">300 ml (R$)</label>
+          <input id="p300" type="text" value="9,00" />
+        </div>
+        <div>
+          <label for="p500">500 ml (R$)</label>
+          <input id="p500" type="text" value="14,00" />
+        </div>
+        <div>
+          <label for="p1l">1 L (R$)</label>
+          <input id="p1l" type="text" value="22,00" />
+        </div>
+      </div>
+      <label for="sabores">Sabores (um por linha)</label>
+      <textarea id="sabores" rows="7">Morango e maracujá
+Maracujá com cúrcuma
+Frutas vermelhas
+Morango
+Amora
+Umbu
+Abacaxi, limão e alecrim</textarea>
+      <div class="row">
+        <button class="btn-prim" id="btn-salvar" type="button">Guardar rascunho</button>
+        <button class="btn-sec" id="btn-sair" type="button">Sair</button>
+      </div>
+      <div class="status" id="painel-msg"></div>
+    </div>
+  </main>
+
+  <script>
+    const loginView = document.getElementById("login-view");
+    const painelView = document.getElementById("painel-view");
+    const loginMsg = document.getElementById("login-msg");
+    const painelMsg = document.getElementById("painel-msg");
+
+    if (window.SUPABASE_CONFIG) {
+      loginMsg.textContent = "config.js detetado.";
+    }
+
+    document.getElementById("btn-entrar").addEventListener("click", () => {
+      const email = document.getElementById("email").value.trim();
+      const senha = document.getElementById("senha").value.trim();
+      if (!email || !senha) {
+        loginMsg.style.color = "#b42318";
+        loginMsg.textContent = "Preenche e-mail e senha.";
+        return;
+      }
+      sessionStorage.setItem("df_admin_auth", email);
+      loginView.classList.add("hidden");
+      painelView.classList.remove("hidden");
+    });
+
+    document.getElementById("btn-salvar").addEventListener("click", () => {
+      const dados = {
+        p300: document.getElementById("p300").value.trim(),
+        p500: document.getElementById("p500").value.trim(),
+        p1l: document.getElementById("p1l").value.trim(),
+        sabores: document.getElementById("sabores").value.split("\n").map((s) => s.trim()).filter(Boolean)
+      };
+      localStorage.setItem("df_cardapio_draft", JSON.stringify(dados));
+      painelMsg.textContent = "Rascunho guardado neste dispositivo.";
+    });
+
+    document.getElementById("btn-sair").addEventListener("click", () => {
+      sessionStorage.removeItem("df_admin_auth");
+      painelView.classList.add("hidden");
+      loginView.classList.remove("hidden");
+      loginMsg.style.color = "#0b6b3a";
+      loginMsg.textContent = "Sessão encerrada.";
+    });
+  </script>
+</body>
+</html>
