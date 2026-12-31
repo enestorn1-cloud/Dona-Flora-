@@ -1,0 +1,56 @@
+<!doctype html><html lang="pt-BR"><head><meta charset="utf-8"><meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self' 'sha256-LY9HXbhdMMXrxMxheQGuFqsRS6MNXaLwbfXEzk8Cey4=' https://www.gstatic.com/firebasejs/10.14.1/; connect-src 'self' https://*.googleapis.com; style-src 'unsafe-inline' https://fonts.googleapis.com; font-src https://fonts.gstatic.com; img-src 'self' data:; base-uri 'none'; form-action 'none'"><meta name="viewport" content="width=device-width,initial-scale=1"><meta name="robots" content="noindex"><title>Painel Dona Flora</title>
+<link href="https://fonts.googleapis.com/css2?family=Poppins:wght@300;400;600&display=swap" rel="stylesheet">
+<style>body{font:300 16px/1.5 Poppins,sans-serif;background:#fff;color:#04204f;max-width:640px;margin:auto;padding:20px}h1,h2,h3,b{font-weight:600}label{display:block;margin:12px 0}input,textarea,select{display:block;width:100%;box-sizing:border-box;font:inherit;padding:10px;border:1.5px solid #04204f;border-radius:8px}button{font:600 15px Poppins,sans-serif;background:#ff6d00;color:#04204f;border:0;border-radius:8px;padding:11px 16px;margin:6px 6px 6px 0;cursor:pointer}button:disabled{opacity:.5}#app div{border-top:1px solid #ddd;padding:12px 0}#aviso{position:sticky;top:0;background:#fff;font-weight:600}img{display:block;max-width:100%}[hidden]{display:none!important}</style></head><body>
+<h1>Painel Dona Flora</h1><nav id="menu"></nav><p id="aviso" role="status"></p><main id="app"></main>
+<script src="config.js"></script><script type="module">import {initializeApp} from 'https://www.gstatic.com/firebasejs/10.14.1/firebase-app.js';
+import * as A from 'https://www.gstatic.com/firebasejs/10.14.1/firebase-auth.js';
+import {getFirestore,collection,doc,getDoc,getDocs,setDoc,addDoc,deleteDoc} from 'https://www.gstatic.com/firebasejs/10.14.1/firebase-firestore-lite.js';
+const textos=doc=>{const w=doc.createTreeWalker(doc.body,4),r=[];let n;while(n=w.nextNode())if(n.nodeValue.trim()&&!n.parentElement.closest('script,style,noscript,#lista,#menu'))r.push(n);return r};
+const $=s=>document.querySelector(s),el=(t,p={},...f)=>{const e=Object.assign(document.createElement(t),p);e.append(...f);return e};
+const app=initializeApp(window.firebaseConfig),auth=A.initializeAuth(app,{persistence:A.browserSessionPersistence}),db=getFirestore(app);auth.languageCode='pt-BR';
+const aviso=t=>$('#aviso').textContent=t;
+const tela=(...f)=>$('#app').replaceChildren(...f);
+const botao=(t,fn)=>el('button',{type:'button',textContent:t,onclick:async e=>{const b=e.target;b.disabled=true;aviso('');try{await fn()}catch(x){console.warn(x.code);aviso('Não foi possível concluir. Confira os dados e tente de novo.')}b.disabled=false}});
+const campo=(t,p={})=>{const i=el(p.rows?'textarea':'input',p);return[el('label',{},t,i),i]};
+
+function login(){const[a,e]=campo('E-mail',{type:'email',autocomplete:'username'}),[b,s]=campo('Senha',{type:'password',autocomplete:'current-password'});
+$('#menu').replaceChildren();tela(el('h2',{textContent:'Entrar'}),a,b,botao('Entrar',()=>comCodigo(()=>A.signInWithEmailAndPassword(auth,e.value.trim(),s.value),painel)),
+botao('Esqueci a senha',async()=>{await A.sendPasswordResetEmail(auth,e.value.trim());aviso('Se a conta existir, o e-mail de redefinição será enviado.')}))}
+async function comCodigo(acao,depois){try{await acao()}catch(x){if(x.code!=='auth/multi-factor-auth-required')throw x;
+const r=A.getMultiFactorResolver(auth,x),[a,c]=campo('Código do autenticador',{inputMode:'numeric',maxLength:6});
+return tela(a,botao('Confirmar',async()=>{await r.resolveSignIn(A.TotpMultiFactorGenerator.assertionForSignIn(r.hints[0].uid,c.value.trim()));await depois()}))}await depois()}
+let papel;
+async function painel(){papel=(await getDoc(doc(db,'perfis',auth.currentUser.uid))).data()?.role;
+if(!['admin','editor'].includes(papel)){await A.signOut(auth);login();return aviso('Esta conta não tem acesso ao painel.')}
+$('#menu').replaceChildren(...[['Textos e preços',textosTela],['Imagens',imagens],['Minha conta',conta]].map(([t,f])=>botao(t,f)),botao('Sair',async()=>{await A.signOut(auth);login()}));await textosTela()}
+const site=async()=>new DOMParser().parseFromString(await(await fetch('index.html',{cache:'no-store'})).text(),'text/html');
+const atual=async()=>new Map((await getDocs(collection(db,'conteudo'))).docs.map(d=>[d.data().chave,d.data().valor]));
+const ref=k=>doc(db,'conteudo',encodeURIComponent(k));
+const gravar=(k,v)=>v?setDoc(ref(k),{chave:k,valor:v}):deleteDoc(ref(k));
+async function textosTela(){const d=await site(),c=await atual();
+const base=[['preco_300','R$ 9,00','Preço 300 ml'],['preco_500','R$ 14,00','Preço 500 ml'],['whatsapp','5574991213732','Número dos links do WhatsApp (55 + DDD + número)'],['lista_z','Morango, Amora, Frutas vermelhas, Umbu, Maracujá com cúrcuma','Lista sem açúcar (separe por vírgula)'],['lista_d','Tamarindo, Maracujá com cúrcuma, Umbu, Morango, Amora, Frutas vermelhas, Morango com amor','Lista com demerara']];
+for(const k of new Set(textos(d).map(n=>n.nodeValue.trim())))if(!['R$ 9,00','R$ 14,00'].includes(k)&&k.length<=240)base.push([k,k,k.slice(0,60)]);
+const itens=base.map(([k,o,t])=>{const[a,i]=campo(t,{rows:o.length>60?3:1});i.value=c.get(k)??o;return{k,o,a,i,antes:i.value}});
+const[ba,q]=campo('Buscar texto',{oninput:()=>itens.forEach(x=>x.a.hidden=!(x.k+x.i.value+x.a.textContent).toLowerCase().includes(q.value.toLowerCase()))});
+tela(el('h2',{textContent:'Textos e preços'}),ba,...itens.map(x=>x.a),botao('Salvar alterações',async()=>{const m=itens.filter(x=>x.i.value!==x.antes);
+for(const x of m){const v=x.i.value.trim();if(x.k==='whatsapp'&&v&&!/^\d{12,13}$/.test(v))return aviso('WhatsApp: use só números, com 55 e DDD.');await gravar(x.k,v===x.o?'':v);x.antes=x.i.value}aviso(m.length+' alteração(ões) salva(s).')}))}
+async function reduzir(f){const b=await createImageBitmap(f),cv=el('canvas');let lado=1200,q=.85,u;
+do{const e=Math.min(1,lado/Math.max(b.width,b.height));cv.width=Math.round(b.width*e);cv.height=Math.round(b.height*e);const g=cv.getContext('2d');g.fillStyle='#fff';g.fillRect(0,0,cv.width,cv.height);g.drawImage(b,0,0,cv.width,cv.height);u=cv.toDataURL('image/jpeg',q);if(q>.6)q-=.1;else lado*=.8}while(u.length>=700000);return u}
+async function imagens(){const d=await site(),c=await atual(),arqs=(await getDocs(collection(db,'imagens'))).docs.map(x=>({id:x.id,...x.data()}));
+const envio=el('input',{type:'file',accept:'image/jpeg,image/png,image/webp'});
+const slots=[...d.querySelectorAll('img.foto')].map((f,i)=>{const s=el('select',{},el('option',{value:'',textContent:'Foto original'}),...arqs.map(a=>el('option',{value:a.id,textContent:a.nome})));s.value=c.get('img:'+i)||'';
+const src=()=>arqs.find(a=>a.id===s.value)?.dados||f.getAttribute('src'),v=el('img',{src:src(),width:90,alt:''});s.onchange=()=>v.src=src();
+return el('div',{},el('b',{textContent:f.alt}),v,s,botao('Usar esta foto',async()=>{await gravar('img:'+i,s.value);aviso('Foto atualizada.')}))});
+tela(el('h2',{textContent:'Imagens'}),envio,botao('Enviar',async()=>{const f=envio.files[0];if(!f)return aviso('Escolha uma imagem.');
+await addDoc(collection(db,'imagens'),{nome:f.name.slice(0,80),dados:await reduzir(f),criado:Date.now()});await imagens();aviso('Imagem enviada.')}),el('h3',{textContent:'Fotos do site'}),...slots,el('h3',{textContent:'Arquivos enviados'}),
+...arqs.map(a=>el('div',{},el('img',{src:a.dados,width:90,alt:''}),a.nome,...(papel==='admin'?[botao('Excluir',async()=>{if(!window.confirm('Excluir esta imagem?'))return;for(const[k,v]of await atual())if(k.startsWith('img:')&&v===a.id)await gravar(k,'');await deleteDoc(doc(db,'imagens',a.id));await imagens()})]:[]))))}
+async function conta(){const u=auth.currentUser,mfa=A.multiFactor(u);await u.reload();
+if(!mfa.enrolledFactors.length){const passos=[el('h2',{textContent:'Ativar verificação em duas etapas'}),el('p',{textContent:'É obrigatória para alterar e-mail ou senha. Primeiro confirme seu e-mail.'})];
+if(!u.emailVerified)return tela(...passos,botao('Enviar e-mail de confirmação',async()=>{await A.sendEmailVerification(u);aviso('Confirme pelo e-mail, saia e entre de novo.')}));
+return tela(...passos,botao('Gerar chave',async()=>{const s=await A.TotpMultiFactorGenerator.generateSecret(await mfa.getSession()),[a,c]=campo('Código de 6 dígitos',{inputMode:'numeric',maxLength:6});
+tela(el('p',{textContent:'Adicione esta chave no app autenticador: '+s.secretKey}),el('a',{href:s.generateQrCodeUrl(u.email,'Dona Flora'),textContent:'Abrir no autenticador'}),a,botao('Ativar',async()=>{await mfa.enroll(A.TotpMultiFactorGenerator.assertionForEnrollment(s,c.value.trim()),'Autenticador');await A.signOut(auth);login();aviso('Ativado. Entre novamente.')}))}))}
+const[x,atualS]=campo('Senha atual',{type:'password'}),[a,e]=campo('Novo e-mail (opcional)',{type:'email'}),[b,s]=campo('Nova senha (mínimo 12, opcional)',{type:'password',autocomplete:'new-password'});
+tela(el('h2',{textContent:'Minha conta'}),x,a,b,botao('Continuar',async()=>{const ne=e.value.trim(),ns=s.value;if(ns&&ns.length<12)return aviso('A senha precisa de 12 caracteres ou mais.');
+await comCodigo(()=>A.reauthenticateWithCredential(u,A.EmailAuthProvider.credential(u.email,atualS.value)),async()=>{if(ns)await A.updatePassword(u,ns);if(ne)await A.verifyBeforeUpdateEmail(u,ne);await A.signOut(auth);login();aviso(ne?'Confirme o novo e-mail pela mensagem enviada.':'Senha alterada. Entre novamente.')})}))}
+await auth.authStateReady();auth.currentUser?painel().catch(()=>login()):login();
+</script></body></html>
